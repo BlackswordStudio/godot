@@ -148,6 +148,12 @@ jobs:
           ref: ${{ inputs.source_ref || github.sha }}
           submodules: recursive
 
+      - name: Set up Linux template dependencies
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libwayland-bin
+
       - uses: ./.github/actions/godot-deps
 
       - name: Download pre-built AccessKit
@@ -375,25 +381,25 @@ jobs:
         with:
           platform: android
           target: template_debug
-          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm32 production=yes
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm32 swappy=yes
 
       - uses: ./.github/actions/godot-build
         with:
           platform: android
           target: template_debug
-          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm64 production=yes
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm64 swappy=yes
 
       - uses: ./.github/actions/godot-build
         with:
           platform: android
           target: template_release
-          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm32 production=yes
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm32 swappy=yes
 
       - uses: ./.github/actions/godot-build
         with:
           platform: android
           target: template_release
-          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm64 production=yes
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm64 swappy=yes
 
       - name: Generate Android APK and source templates
         shell: bash
@@ -436,13 +442,37 @@ jobs:
         with:
           platform: ios
           target: template_debug
-          scons-flags: ${{ env.SCONS_FLAGS }} production=yes
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes arch=arm64
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: ios
+          target: template_debug
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes simulator=yes arch=arm64
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: ios
+          target: template_debug
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes simulator=yes arch=x86_64
 
       - uses: ./.github/actions/godot-build
         with:
           platform: ios
           target: template_release
-          scons-flags: ${{ env.SCONS_FLAGS }} production=yes generate_bundle=yes
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes arch=arm64
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: ios
+          target: template_release
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes simulator=yes arch=arm64
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: ios
+          target: template_release
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes simulator=yes arch=x86_64 generate_bundle=yes
 
       - name: Stage the iOS Xcode template archive
         shell: bash
