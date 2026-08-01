@@ -412,7 +412,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          archive="$(find bin -maxdepth 1 -type f -name 'ios*.zip' | head -n 1)"
+          archive="$(find bin -maxdepth 1 -type f -name '*ios*.zip' | head -n 1)"
           test -n "$archive"
           mkdir staging
           cp "$archive" staging/ios.zip
