@@ -2,13 +2,33 @@ name: Encrypted export templates
 
 on:
   workflow_call:
+    inputs:
+      publish_release:
+        description: "Publish the packaged TPZ to a GitHub Release"
+        required: false
+        type: boolean
+        default: false
+      release_tag:
+        description: "Stable Godot tag to use for the GitHub Release"
+        required: false
+        type: string
     secrets:
       SCRIPT_AES256_ENCRYPTION_KEY:
         required: true
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish the packaged TPZ to a GitHub Release"
+        required: false
+        type: boolean
+        default: false
+      release_tag:
+        description: "Stable Godot tag to use for the GitHub Release (required when publishing)"
+        required: false
+        type: string
 
 permissions:
-  contents: read
+  contents: write
 
 env:
   SCRIPT_AES256_ENCRYPTION_KEY: ${{ secrets.SCRIPT_AES256_ENCRYPTION_KEY }}
@@ -328,3 +348,25 @@ jobs:
         with:
           name: encrypted-export-templates
           path: ${{ steps.package.outputs.artifact }}
+
+      - name: Publish the encrypted templates to GitHub Release
+        if: inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: ${{ steps.package.outputs.artifact }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?-stable$ ]] || {
+            echo "A final Godot *-stable release tag is required when publishing." >&2
+            exit 1
+          }
+
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$ARTIFACT" --clobber
+          else
+            gh release create "$RELEASE_TAG" "$ARTIFACT" \
+              --title "Godot $RELEASE_TAG encrypted export templates" \
+              --notes "Encrypted export-template package built from Godot $RELEASE_TAG."
+          fi

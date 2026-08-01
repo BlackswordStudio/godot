@@ -77,5 +77,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.release.outputs.branch }}
+          TAG: ${{ steps.release.outputs.tag }}
         shell: bash
-        run: gh workflow run encrypted_export_templates.yml --ref "$BRANCH"
+        run: |
+          gh workflow run encrypted_export_templates.yml \
+            --ref "$BRANCH" \
+            --field publish_release=true \
+            --field release_tag="$TAG"
