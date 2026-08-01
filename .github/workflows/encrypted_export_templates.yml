@@ -12,6 +12,14 @@ on:
         description: "Stable Godot tag to use for the GitHub Release"
         required: false
         type: string
+      source_ref:
+        description: "Godot source ref to build (empty uses the workflow ref)"
+        required: false
+        type: string
+      template_version:
+        description: "Template version written into the TPZ (empty reads version.py)"
+        required: false
+        type: string
     secrets:
       SCRIPT_AES256_ENCRYPTION_KEY:
         required: true
@@ -24,6 +32,14 @@ on:
         default: false
       release_tag:
         description: "Stable Godot tag to use for the GitHub Release (required when publishing)"
+        required: false
+        type: string
+      source_ref:
+        description: "Godot source ref to build (empty uses the selected branch)"
+        required: false
+        type: string
+      template_version:
+        description: "Template version written into the TPZ (empty reads version.py)"
         required: false
         type: string
 
@@ -49,6 +65,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_ref || github.sha }}
           submodules: recursive
 
       - uses: ./.github/actions/godot-deps
@@ -84,6 +101,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_ref || github.sha }}
           submodules: recursive
 
       - uses: ./.github/actions/godot-deps
@@ -116,6 +134,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_ref || github.sha }}
           submodules: recursive
 
       - uses: ./.github/actions/godot-deps
@@ -174,6 +193,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_ref || github.sha }}
           submodules: recursive
 
       - uses: emscripten-core/setup-emsdk@v16
@@ -211,6 +231,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_ref || github.sha }}
           submodules: recursive
 
       - uses: ./.github/actions/godot-deps
@@ -270,6 +291,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.source_ref || github.sha }}
           submodules: recursive
 
       - uses: ./.github/actions/godot-deps
@@ -317,10 +339,16 @@ jobs:
 
       - name: Package and validate the template archive
         id: package
+        env:
+          TEMPLATE_VERSION: ${{ inputs.template_version }}
         shell: bash
         run: |
           set -euo pipefail
-          version="$(python3 -c 'import version; print(f"{version.major}.{version.minor}" + (f".{version.patch}" if version.patch else "") + f".{version.status}" + (f".{version.module_config}" if version.module_config else ""))')"
+          if [[ -n "$TEMPLATE_VERSION" ]]; then
+            version="$TEMPLATE_VERSION"
+          else
+            version="$(python3 -c 'import version; print(f"{version.major}.{version.minor}" + (f".{version.patch}" if version.patch else "") + f".{version.status}" + (f".{version.module_config}" if version.module_config else ""))')"
+          fi
           output="Godot_v${version}_encrypted_export_templates.tpz"
           python3 misc/scripts/package_export_templates.py \
             --input-dir staging \

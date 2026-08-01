@@ -12,7 +12,7 @@ on:
 
 permissions:
   actions: write
-  contents: write
+  contents: read
 
 jobs:
   sync-and-build:
@@ -53,34 +53,33 @@ jobs:
           fi
 
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "branch=build/stable-$tag" >> "$GITHUB_OUTPUT"
+          echo "template_version=${tag/-/.}" >> "$GITHUB_OUTPUT"
 
-      - name: Create a branch for the release when needed
+      - name: Skip releases that are already published
         id: sync
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.release.outputs.tag }}
-          BRANCH: ${{ steps.release.outputs.branch }}
         shell: bash
         run: |
           set -euo pipefail
-          if git ls-remote --exit-code --heads origin "$BRANCH" >/dev/null; then
-            echo "created=false" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "needed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-
-          git fetch --no-tags https://github.com/godotengine/godot.git "refs/tags/$TAG:refs/tags/$TAG"
-          git push origin "refs/tags/$TAG:refs/heads/$BRANCH"
-          echo "created=true" >> "$GITHUB_OUTPUT"
+          echo "needed=true" >> "$GITHUB_OUTPUT"
 
       - name: Run encrypted export template CI
-        if: steps.sync.outputs.created == 'true'
+        if: steps.sync.outputs.needed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ steps.release.outputs.branch }}
           TAG: ${{ steps.release.outputs.tag }}
+          TEMPLATE_VERSION: ${{ steps.release.outputs.template_version }}
         shell: bash
         run: |
           gh workflow run encrypted_export_templates.yml \
-            --ref "$BRANCH" \
+            --ref "${{ github.default_branch }}" \
             --field publish_release=true \
-            --field release_tag="$TAG"
+            --field release_tag="$TAG" \
+            --field source_ref="$TAG" \
+            --field template_version="$TEMPLATE_VERSION"
