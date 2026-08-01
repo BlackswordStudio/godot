@@ -71,11 +71,53 @@ jobs:
 
       - uses: ./.github/actions/godot-deps
 
+      - name: Download Direct3D 12 SDK components
+        id: d3d12-sdk
+        shell: sh
+        run: |
+          if python ./misc/scripts/install_d3d12_sdk_windows.py; then
+            echo "enabled=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Windows: Direct3D 12 SDK installation failed, building without Direct3D 12 support."
+            echo "enabled=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download pre-built ANGLE
+        id: angle-sdk
+        shell: sh
+        run: |
+          if python ./misc/scripts/install_angle.py; then
+            echo "enabled=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::ANGLE SDK installation failed, building without ANGLE support."
+            echo "enabled=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download WinRT components
+        shell: sh
+        run: python ./misc/scripts/install_winrt.py
+        continue-on-error: true
+
+      - name: Download pre-built AccessKit
+        id: accesskit-sdk
+        shell: sh
+        run: |
+          if python ./misc/scripts/install_accesskit.py; then
+            echo "enabled=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::AccessKit SDK installation failed, building without AccessKit support."
+            echo "enabled=no" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: ./.github/actions/godot-build
         with:
           platform: windows
           target: ${{ matrix.target }}
-          scons-flags: ${{ env.SCONS_FLAGS }}
+          scons-flags: >-
+            ${{ env.SCONS_FLAGS }}
+            d3d12=${{ steps.d3d12-sdk.outputs.enabled }}
+            angle=${{ steps.angle-sdk.outputs.enabled }}
+            accesskit=${{ steps.accesskit-sdk.outputs.enabled }}
 
       - name: Stage the standardized template files
         shell: pwsh
@@ -108,11 +150,22 @@ jobs:
 
       - uses: ./.github/actions/godot-deps
 
+      - name: Download pre-built AccessKit
+        id: accesskit-sdk
+        shell: sh
+        run: |
+          if python ./misc/scripts/install_accesskit.py; then
+            echo "enabled=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::AccessKit SDK installation failed, building without AccessKit support."
+            echo "enabled=no" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: ./.github/actions/godot-build
         with:
           platform: linuxbsd
           target: ${{ matrix.target }}
-          scons-flags: ${{ env.SCONS_FLAGS }} arch=x86_64 production=yes
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=x86_64 production=yes accesskit=${{ steps.accesskit-sdk.outputs.enabled }}
 
       - name: Stage the standardized template file
         shell: bash
@@ -142,17 +195,58 @@ jobs:
 
       - uses: ./.github/actions/godot-deps
 
+      - name: Download pre-built ANGLE
+        id: angle-sdk
+        shell: sh
+        run: |
+          if python ./misc/scripts/install_angle.py; then
+            echo "enabled=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::ANGLE SDK installation failed, building without ANGLE support."
+            echo "enabled=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download pre-built AccessKit
+        id: accesskit-sdk
+        shell: sh
+        run: |
+          if python3 ./misc/scripts/install_accesskit.py; then
+            echo "enabled=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::AccessKit SDK installation failed, building without AccessKit support."
+            echo "enabled=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Vulkan SDK
+        id: vulkan-sdk
+        shell: bash
+        run: |
+          if sh misc/scripts/install_vulkan_sdk_macos.sh; then
+            echo "enabled=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::macOS: Vulkan SDK installation failed, building without Vulkan support."
+            echo "enabled=no" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: ./.github/actions/godot-build
         with:
           platform: macos
           target: template_debug
-          scons-flags: ${{ env.SCONS_FLAGS }} production=yes
+          scons-flags: >-
+            ${{ env.SCONS_FLAGS }} production=yes
+            vulkan=${{ steps.vulkan-sdk.outputs.enabled }}
+            accesskit=${{ steps.accesskit-sdk.outputs.enabled }}
+            angle=${{ steps.angle-sdk.outputs.enabled }}
 
       - uses: ./.github/actions/godot-build
         with:
           platform: macos
           target: template_release
-          scons-flags: ${{ env.SCONS_FLAGS }} production=yes
+          scons-flags: >-
+            ${{ env.SCONS_FLAGS }} production=yes
+            vulkan=${{ steps.vulkan-sdk.outputs.enabled }}
+            accesskit=${{ steps.accesskit-sdk.outputs.enabled }}
+            angle=${{ steps.angle-sdk.outputs.enabled }}
 
       - name: Stage the macOS template archive
         shell: bash
