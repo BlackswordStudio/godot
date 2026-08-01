@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Create a Godot export-template TPZ archive from staged template files."""
 
 from __future__ import annotations
