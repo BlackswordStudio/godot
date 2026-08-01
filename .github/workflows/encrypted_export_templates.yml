@@ -234,6 +234,18 @@ jobs:
           target: template_debug
           scons-flags: >-
             ${{ env.SCONS_FLAGS }} production=yes
+            arch=x86_64 metal=no
+            vulkan=${{ steps.vulkan-sdk.outputs.enabled }}
+            accesskit=${{ steps.accesskit-sdk.outputs.enabled }}
+            angle=${{ steps.angle-sdk.outputs.enabled }}
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: macos
+          target: template_debug
+          scons-flags: >-
+            ${{ env.SCONS_FLAGS }} production=yes
+            arch=arm64
             vulkan=${{ steps.vulkan-sdk.outputs.enabled }}
             accesskit=${{ steps.accesskit-sdk.outputs.enabled }}
             angle=${{ steps.angle-sdk.outputs.enabled }}
@@ -244,6 +256,18 @@ jobs:
           target: template_release
           scons-flags: >-
             ${{ env.SCONS_FLAGS }} production=yes
+            arch=x86_64 metal=no
+            vulkan=${{ steps.vulkan-sdk.outputs.enabled }}
+            accesskit=${{ steps.accesskit-sdk.outputs.enabled }}
+            angle=${{ steps.angle-sdk.outputs.enabled }}
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: macos
+          target: template_release
+          scons-flags: >-
+            ${{ env.SCONS_FLAGS }} production=yes
+            arch=arm64 generate_bundle=yes
             vulkan=${{ steps.vulkan-sdk.outputs.enabled }}
             accesskit=${{ steps.accesskit-sdk.outputs.enabled }}
             angle=${{ steps.angle-sdk.outputs.enabled }}
@@ -333,7 +357,19 @@ jobs:
           ref: ${{ inputs.source_ref || github.sha }}
           submodules: recursive
 
+      - name: Set up Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
       - uses: ./.github/actions/godot-deps
+
+      - name: Download Swappy
+        run: python ./misc/scripts/install_swappy_android.py
+
+      - name: Download Perfetto
+        run: python ./misc/scripts/install_perfetto.py
 
       - uses: ./.github/actions/godot-build
         with:
