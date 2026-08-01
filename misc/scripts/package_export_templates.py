@@ -8,7 +8,6 @@ import sys
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
-
 VERSION_PATTERN = re.compile(r"^\d+\.\d+(?:\.\d+)?\.[A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)*$")
 
 
