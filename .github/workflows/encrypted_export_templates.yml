@@ -183,3 +183,148 @@ jobs:
         with:
           name: encrypted-web-${{ matrix.name }}
           path: staging
+
+  android:
+    name: Android templates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/godot-deps
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: android
+          target: template_debug
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm32 production=yes
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: android
+          target: template_debug
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm64 production=yes
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: android
+          target: template_release
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm32 production=yes
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: android
+          target: template_release
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=arm64 production=yes
+
+      - name: Generate Android APK and source templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd platform/android/java
+          ./gradlew generateGodotTemplates
+
+      - name: Stage Android templates
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir staging
+          cp bin/android_debug.apk staging/android_debug.apk
+          cp bin/android_release.apk staging/android_release.apk
+          cp bin/android_source.zip staging/android_source.zip
+          test -f staging/android_debug.apk
+          test -f staging/android_release.apk
+          test -f staging/android_source.zip
+
+      - uses: ./.github/actions/upload-artifact
+        with:
+          name: encrypted-android
+          path: staging
+
+  ios:
+    name: iOS templates
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/godot-deps
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: ios
+          target: template_debug
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: ios
+          target: template_release
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes generate_bundle=yes
+
+      - name: Stage the iOS Xcode template archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$(find bin -maxdepth 1 -type f -name 'ios*.zip' | head -n 1)"
+          test -n "$archive"
+          mkdir staging
+          cp "$archive" staging/ios.zip
+          test -f staging/ios.zip
+
+      - uses: ./.github/actions/upload-artifact
+        with:
+          name: encrypted-ios
+          path: staging
+
+  package:
+    name: Package installable export templates
+    needs: [windows-x86-64, linux-x86-64, macos-universal, web, android, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: encrypted-*
+          path: staging
+          merge-multiple: true
+
+      - name: Package and validate the template archive
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(python3 -c 'import version; print(f"{version.major}.{version.minor}" + (f".{version.patch}" if version.patch else "") + f".{version.status}" + (f".{version.module_config}" if version.module_config else ""))')"
+          output="Godot_v${version}_encrypted_export_templates.tpz"
+          python3 misc/scripts/package_export_templates.py \
+            --input-dir staging \
+            --version "$version" \
+            --output "$output" \
+            --required-file windows_debug_x86_64.exe \
+            --required-file windows_debug_x86_64_console.exe \
+            --required-file windows_release_x86_64.exe \
+            --required-file windows_release_x86_64_console.exe \
+            --required-file linux_debug.x86_64 \
+            --required-file linux_release.x86_64 \
+            --required-file macos.zip \
+            --required-file web_debug.zip \
+            --required-file web_release.zip \
+            --required-file web_nothreads_debug.zip \
+            --required-file web_nothreads_release.zip \
+            --required-file android_debug.apk \
+            --required-file android_release.apk \
+            --required-file android_source.zip \
+            --required-file ios.zip
+          unzip -t "$output"
+          echo "artifact=$output" >> "$GITHUB_OUTPUT"
+
+      - uses: ./.github/actions/upload-artifact
+        with:
+          name: encrypted-export-templates
+          path: ${{ steps.package.outputs.artifact }}

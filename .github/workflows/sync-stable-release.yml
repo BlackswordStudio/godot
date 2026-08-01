@@ -72,10 +72,10 @@ jobs:
           git push origin "refs/tags/$TAG:refs/heads/$BRANCH"
           echo "created=true" >> "$GITHUB_OUTPUT"
 
-      - name: Run the full Godot CI
+      - name: Run encrypted export template CI
         if: steps.sync.outputs.created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.release.outputs.branch }}
         shell: bash
-        run: gh workflow run runner.yml --ref "$BRANCH"
+        run: gh workflow run encrypted_export_templates.yml --ref "$BRANCH"
