@@ -1,0 +1,54 @@
+name: Encrypted export templates
+
+on:
+  workflow_call:
+    secrets:
+      SCRIPT_AES256_ENCRYPTION_KEY:
+        required: true
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  SCRIPT_AES256_ENCRYPTION_KEY: ${{ secrets.SCRIPT_AES256_ENCRYPTION_KEY }}
+  SCONS_FLAGS: >-
+    dev_mode=yes
+    module_text_server_fb_enabled=yes
+    debug_symbols=no
+
+jobs:
+  windows-x86-64:
+    name: Windows x86_64 templates
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [template_debug, template_release]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/godot-deps
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: windows
+          target: ${{ matrix.target }}
+          scons-flags: ${{ env.SCONS_FLAGS }}
+
+      - name: Stage the standardized template files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path staging | Out-Null
+          $kind = if ('${{ matrix.target }}' -eq 'template_debug') { 'debug' } else { 'release' }
+          Copy-Item "bin/godot.windows.template_$kind.x86_64.exe" "staging/windows_$kind`_x86_64.exe"
+          Copy-Item "bin/godot.windows.template_$kind.x86_64.console.exe" "staging/windows_$kind`_x86_64_console.exe"
+          Get-ChildItem staging
+
+      - uses: ./.github/actions/upload-artifact
+        with:
+          name: encrypted-windows-x86-64-${{ matrix.target }}
+          path: staging
