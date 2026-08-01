@@ -52,3 +52,39 @@ jobs:
         with:
           name: encrypted-windows-x86-64-${{ matrix.target }}
           path: staging
+
+  linux-x86-64:
+    name: Linux x86_64 templates
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [template_debug, template_release]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/godot-deps
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: linuxbsd
+          target: ${{ matrix.target }}
+          scons-flags: ${{ env.SCONS_FLAGS }} arch=x86_64 production=yes
+
+      - name: Stage the standardized template file
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir staging
+          kind="${{ matrix.target }}"
+          kind="${kind#template_}"
+          cp "bin/godot.linuxbsd.template_${kind}.x86_64" "staging/linux_${kind}.x86_64"
+          test -f "staging/linux_${kind}.x86_64"
+
+      - uses: ./.github/actions/upload-artifact
+        with:
+          name: encrypted-linux-x86-64-${{ matrix.target }}
+          path: staging
