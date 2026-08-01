@@ -88,3 +88,98 @@ jobs:
         with:
           name: encrypted-linux-x86-64-${{ matrix.target }}
           path: staging
+
+  macos-universal:
+    name: macOS Universal templates
+    runs-on: macos-26
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/godot-deps
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: macos
+          target: template_debug
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: macos
+          target: template_release
+          scons-flags: ${{ env.SCONS_FLAGS }} production=yes
+
+      - name: Stage the macOS template archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$(find bin -maxdepth 1 -type f -name '*.zip' | head -n 1)"
+          test -n "$archive"
+          mkdir staging
+          cp "$archive" staging/macos.zip
+          test -f staging/macos.zip
+
+      - uses: ./.github/actions/upload-artifact
+        with:
+          name: encrypted-macos-universal
+          path: staging
+
+  web:
+    name: Web ${{ matrix.name }} templates
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: threaded-debug
+            target: template_debug
+            flags: threads=yes arch=wasm64
+            output: web_debug.zip
+          - name: threaded-release
+            target: template_release
+            flags: threads=yes arch=wasm64
+            output: web_release.zip
+          - name: single-threaded-debug
+            target: template_debug
+            flags: threads=no arch=wasm32
+            output: web_nothreads_debug.zip
+          - name: single-threaded-release
+            target: template_release
+            flags: threads=no arch=wasm32
+            output: web_nothreads_release.zip
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: emscripten-core/setup-emsdk@v16
+        with:
+          version: 4.0.11
+          no-cache: true
+
+      - uses: ./.github/actions/godot-deps
+
+      - uses: ./.github/actions/godot-build
+        with:
+          platform: web
+          target: ${{ matrix.target }}
+          scons-flags: ${{ env.SCONS_FLAGS }} use_closure_compiler=yes ${{ matrix.flags }}
+
+      - name: Stage the web template archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$(find bin -maxdepth 1 -type f -name '*.zip' | head -n 1)"
+          test -n "$archive"
+          mkdir staging
+          cp "$archive" "staging/${{ matrix.output }}"
+          test -f "staging/${{ matrix.output }}"
+
+      - uses: ./.github/actions/upload-artifact
+        with:
+          name: encrypted-web-${{ matrix.name }}
+          path: staging
